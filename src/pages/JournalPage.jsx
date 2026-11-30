@@ -153,7 +153,7 @@ export function JournalPage({ reflections, onUpsertReflection, initialDate }) {
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Tulis 2-3 kalimat refleksi singkat hari ini..."
-            className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-sm leading-relaxed text-slate-900 outline-none focus:border-emerald-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-sm leading-relaxed text-slate-900 outline-none focus:border-emerald-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
           />
 
           <div className="flex items-center justify-between">

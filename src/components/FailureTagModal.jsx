@@ -87,7 +87,7 @@ export function FailureTagModal({
             onChange={(e) => setNote(e.target.value)}
             maxLength={200}
             placeholder="Misal: lembur sampai malam, lupa bawa perlengkapan..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-rose-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-rose-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
           />
         </div>
 

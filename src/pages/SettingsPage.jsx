@@ -191,7 +191,7 @@ export function SettingsPage({
             onChange={(e) => setNewCategory(e.target.value)}
             placeholder="Tambah kategori baru..."
             maxLength={40}
-            className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950"
+            className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
           />
           <button
             type="submit"
@@ -246,7 +246,7 @@ export function SettingsPage({
               onChange={(e) => setNewReasonLabel(e.target.value)}
               placeholder="Tambah alasan kegagalan..."
               maxLength={40}
-              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950"
+              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
             />
             <button
               type="submit"

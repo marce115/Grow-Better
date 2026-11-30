@@ -273,7 +273,7 @@ export function HabitsPage({ habits, categories, onCreate, onUpdate, onDelete, a
               onChange={(e) => setName(e.target.value)}
               placeholder="Misal: Deep Work 90 Menit, Olahraga Pagi"
               maxLength={80}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
               autoFocus
             />
           </div>
@@ -285,7 +285,7 @@ export function HabitsPage({ habits, categories, onCreate, onUpdate, onDelete, a
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
             >
               {categoryNames.map((c) => (
                 <option key={c} value={c}>
