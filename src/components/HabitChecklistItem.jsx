@@ -1,0 +1,112 @@
+import { Check, X, MinusCircle, Loader2 } from 'lucide-react';
+import { HabitIcon } from './HabitIcon';
+
+export function HabitChecklistItem({
+  habit,
+  log,
+  reason,
+  isSaving,
+  onCompleted,
+  onFailedClick,
+  onSkipped,
+}) {
+  const status = log?.status;
+
+  return (
+    <div className="group flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs transition-all hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-3 min-w-0">
+        <div
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
+            status === 'completed'
+              ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+              : status === 'failed'
+              ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400'
+              : status === 'skipped'
+              ? 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400'
+              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+          }`}
+        >
+          <HabitIcon name={habit.icon} className="h-5 w-5" />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+              {habit.name}
+            </h4>
+            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+              {habit.category}
+            </span>
+          </div>
+
+          {status === 'failed' && reason && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium text-white"
+                style={{ backgroundColor: reason.color }}
+              >
+                {reason.label}
+              </span>
+              {log?.note && (
+                <span className="truncate text-xs text-slate-500 dark:text-slate-400 max-w-xs">
+                  &ldquo;{log.note}&rdquo;
+                </span>
+              )}
+            </div>
+          )}
+
+          {status === 'failed' && !reason && (
+            <p className="mt-1 text-xs text-rose-500">Gagal — klik Failed untuk pilih alasan</p>
+          )}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2 self-end sm:self-center">
+        {isSaving && <Loader2 className="h-4 w-4 animate-spin text-slate-400 mr-1" />}
+
+        <button
+          type="button"
+          disabled={isSaving}
+          onClick={onCompleted}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all disabled:opacity-60 ${
+            status === 'completed'
+              ? 'bg-emerald-600 text-white shadow-xs'
+              : 'border border-slate-200 bg-slate-50 text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:border-emerald-500/40 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-400'
+          }`}
+        >
+          <Check className="h-3.5 w-3.5" />
+          <span>Completed</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={isSaving}
+          onClick={onFailedClick}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all disabled:opacity-60 ${
+            status === 'failed'
+              ? 'bg-rose-600 text-white shadow-xs'
+              : 'border border-slate-200 bg-slate-50 text-slate-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/15 dark:hover:text-rose-400'
+          }`}
+        >
+          <X className="h-3.5 w-3.5" />
+          <span>Failed</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={isSaving}
+          onClick={onSkipped}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all disabled:opacity-60 ${
+            status === 'skipped'
+              ? 'bg-amber-500 text-white shadow-xs'
+              : 'border border-slate-200 bg-slate-50 text-slate-600 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:border-amber-500/40 dark:hover:bg-amber-500/15 dark:hover:text-amber-400'
+          }`}
+        >
+          <MinusCircle className="h-3.5 w-3.5" />
+          <span>Skipped</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
