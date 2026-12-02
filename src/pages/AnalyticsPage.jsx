@@ -162,6 +162,7 @@ export function AnalyticsPage({ habits, logs, reasons, onOpenJournalDate }) {
                       stroke="#94a3b8"
                     />
                     <Tooltip
+                      cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }}
                       contentStyle={{
                         backgroundColor: '#0f172a',
                         border: 'none',
@@ -202,6 +203,7 @@ export function AnalyticsPage({ habits, logs, reasons, onOpenJournalDate }) {
                     <XAxis dataKey="shortDay" tick={{ fontSize: 11 }} stroke="#94a3b8" />
                     <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} stroke="#94a3b8" />
                     <Tooltip
+                      cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }}
                       formatter={(val) => [`${val}%`, 'Success Rate']}
                       contentStyle={{
                         backgroundColor: '#0f172a',
@@ -239,6 +241,7 @@ export function AnalyticsPage({ habits, logs, reasons, onOpenJournalDate }) {
                     <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="#94a3b8" />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11 }} stroke="#94a3b8" />
                     <Tooltip
+                      cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }}
                       contentStyle={{
                         backgroundColor: '#0f172a',
                         border: 'none',

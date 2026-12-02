@@ -256,6 +256,7 @@ export function DashboardPage({
                     <XAxis dataKey="label" tick={{ fontSize: 11 }} stroke="#94a3b8" />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11 }} stroke="#94a3b8" />
                     <Tooltip
+                      cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }}
                       contentStyle={{
                         backgroundColor: '#0f172a',
                         border: 'none',
