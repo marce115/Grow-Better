@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, CalendarCheck2, Plus } from 'lucide-react';
 import { addDays, formatDisplayDate, formatLocalDate, getTodayString } from '../lib/dateUtils';
-import { calculateSuccessRate } from '../lib/analytics';
+import {
+  calculateHabitStreak,
+  calculateSuccessRate,
+  isHabitScheduledForDate,
+} from '../lib/analytics';
 import { HabitChecklistItem } from '../components/HabitChecklistItem';
 import { FailureTagModal } from '../components/FailureTagModal';
 import { EmptyState } from '../components/EmptyState';
@@ -12,17 +16,39 @@ export function TrackerPage({
   logs,
   reasons,
   onUpsertLog,
+  onDeleteLog,
   onCreateReason,
   onNavigateHabits,
 }) {
   const { addToast } = useToast();
   const today = getTodayString();
   const [selectedDate, setSelectedDate] = useState(today);
+  const [showUnscheduled, setShowUnscheduled] = useState(false);
   const [savingHabitId, setSavingHabitId] = useState(null);
   const [failureModalHabit, setFailureModalHabit] = useState(null);
 
   const activeHabits = useMemo(() => habits.filter((h) => h.is_active), [habits]);
+  const scheduledHabits = useMemo(
+    () =>
+      showUnscheduled
+        ? activeHabits
+        : activeHabits.filter((h) => isHabitScheduledForDate(h, selectedDate)),
+    [activeHabits, selectedDate, showUnscheduled]
+  );
+
+  const hasUnscheduled = useMemo(
+    () => activeHabits.some((h) => !isHabitScheduledForDate(h, selectedDate)),
+    [activeHabits, selectedDate]
+  );
+
   const reasonMap = useMemo(() => new Map(reasons.map((r) => [r.id, r])), [reasons]);
+  const streakMap = useMemo(() => {
+    const map = new Map();
+    for (const h of activeHabits) {
+      map.set(h.id, calculateHabitStreak(h, logs));
+    }
+    return map;
+  }, [activeHabits, logs]);
 
   const dateLogMap = useMemo(() => {
     const map = new Map();
@@ -38,7 +64,7 @@ export function TrackerPage({
     let completed = 0;
     let failed = 0;
     let skipped = 0;
-    for (const h of activeHabits) {
+    for (const h of scheduledHabits) {
       const st = dateLogMap.get(h.id)?.status;
       if (st === 'completed') completed += 1;
       else if (st === 'failed') failed += 1;
@@ -50,7 +76,7 @@ export function TrackerPage({
       skipped,
       rate: calculateSuccessRate(completed, failed),
     };
-  }, [activeHabits, dateLogMap]);
+  }, [scheduledHabits, dateLogMap]);
 
   const handleStatusChange = async (habitId, status, reasonId = null, note = null) => {
     setSavingHabitId(habitId);
@@ -72,6 +98,18 @@ export function TrackerPage({
     } catch (err) {
       addToast(err.message || 'Gagal menyimpan status ke Supabase.', 'error');
       throw err;
+    } finally {
+      setSavingHabitId(null);
+    }
+  };
+
+  const handleClearStatus = async (habitId) => {
+    setSavingHabitId(habitId);
+    try {
+      await onDeleteLog({ habitId, logDate: selectedDate });
+      addToast('Status hari ini direset.', 'info');
+    } catch (err) {
+      addToast(err.message || 'Gagal mereset status.', 'error');
     } finally {
       setSavingHabitId(null);
     }
@@ -149,26 +187,46 @@ export function TrackerPage({
         </div>
       </div>
 
+      {hasUnscheduled && (
+        <div className="flex justify-end">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <input
+              type="checkbox"
+              checked={showUnscheduled}
+              onChange={(e) => setShowUnscheduled(e.target.checked)}
+              className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+            />
+            Tampilkan habit di luar jadwal hari ini
+          </label>
+        </div>
+      )}
+
       {/* Checklist */}
-      {activeHabits.length === 0 ? (
+      {scheduledHabits.length === 0 ? (
         <EmptyState
           icon={CalendarCheck2}
-          title="Belum ada habit aktif"
-          description="Tambahkan atau aktifkan habit di menu My Habits untuk mulai melacak progres harianmu."
+          title={activeHabits.length === 0 ? 'Belum ada habit aktif' : 'Tidak ada habit terjadwal hari ini'}
+          description={
+            activeHabits.length === 0
+              ? 'Tambahkan atau aktifkan habit di menu My Habits untuk mulai melacak progres harianmu.'
+              : 'Semua habit aktif Anda tidak dijadwalkan untuk hari ini. Aktifkan opsi di atas jika tetap ingin mencatat.'
+          }
           action={
-            <button
-              type="button"
-              onClick={onNavigateHabits}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
-            >
-              <Plus className="h-4 w-4" />
-              Kelola Habits
-            </button>
+            activeHabits.length === 0 ? (
+              <button
+                type="button"
+                onClick={onNavigateHabits}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+              >
+                <Plus className="h-4 w-4" />
+                Kelola Habits
+              </button>
+            ) : null
           }
         />
       ) : (
         <div className="space-y-3">
-          {activeHabits.map((habit) => {
+          {scheduledHabits.map((habit) => {
             const log = dateLogMap.get(habit.id);
             const reason = log?.reason_id ? reasonMap.get(log.reason_id) : null;
             return (
@@ -177,10 +235,12 @@ export function TrackerPage({
                 habit={habit}
                 log={log}
                 reason={reason}
+                streak={streakMap.get(habit.id)}
                 isSaving={savingHabitId === habit.id}
                 onCompleted={() => handleStatusChange(habit.id, 'completed')}
                 onFailedClick={() => setFailureModalHabit(habit)}
                 onSkipped={() => handleStatusChange(habit.id, 'skipped')}
+                onClear={() => handleClearStatus(habit.id)}
               />
             );
           })}
@@ -204,4 +264,3 @@ export function TrackerPage({
     </div>
   );
 }
-

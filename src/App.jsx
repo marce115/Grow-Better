@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
@@ -7,17 +7,41 @@ import { Layout } from './components/Layout';
 import { useTheme } from './hooks/useTheme';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useHabitData } from './hooks/useHabitData';
+import { usePwaInstall } from './hooks/usePwaInstall';
+import { useReminder } from './hooks/useReminder';
 import { DashboardPage } from './pages/DashboardPage';
-import { HabitsPage } from './pages/HabitsPage';
-import { TrackerPage } from './pages/TrackerPage';
-import { AnalyticsPage } from './pages/AnalyticsPage';
-import { JournalPage } from './pages/JournalPage';
-import { SettingsPage } from './pages/SettingsPage';
+
+const HabitsPage = lazy(() =>
+  import('./pages/HabitsPage').then((m) => ({ default: m.HabitsPage }))
+);
+const TrackerPage = lazy(() =>
+  import('./pages/TrackerPage').then((m) => ({ default: m.TrackerPage }))
+);
+const AnalyticsPage = lazy(() =>
+  import('./pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage }))
+);
+const JournalPage = lazy(() =>
+  import('./pages/JournalPage').then((m) => ({ default: m.JournalPage }))
+);
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
+
+function PageFallback() {
+  return (
+    <div className="flex min-h-[45vh] items-center justify-center">
+      <Loader2 className="h-6 w-6 animate-spin text-emerald-500" />
+    </div>
+  );
+}
 
 function WorkspaceApp({ theme, setTheme, toggleTheme, accent, setAccent }) {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [journalDate, setJournalDate] = useState(null);
   const isOnline = useOnlineStatus();
+  const pwaInstall = usePwaInstall();
+  const reminderCtrl = useReminder();
+
   const {
     habits,
     reasons,
@@ -27,11 +51,14 @@ function WorkspaceApp({ theme, setTheme, toggleTheme, accent, setAccent }) {
     loading,
     saving,
     error,
+    allLogsLoaded,
     refresh,
+    loadFullHistory,
     createHabit,
     updateHabit,
     deleteHabit,
     upsertDailyLog,
+    deleteDailyLog,
     createReason,
     updateReason,
     deleteReason,
@@ -54,6 +81,8 @@ function WorkspaceApp({ theme, setTheme, toggleTheme, accent, setAccent }) {
       accent={accent}
       isOnline={isOnline}
       saving={saving}
+      canInstall={pwaInstall.canInstall}
+      onInstallApp={pwaInstall.promptInstall}
     >
       {loading ? (
         <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
@@ -78,13 +107,14 @@ function WorkspaceApp({ theme, setTheme, toggleTheme, accent, setAccent }) {
           </button>
         </div>
       ) : (
-        <>
+        <Suspense fallback={<PageFallback />}>
           {activeTab === 'dashboard' && (
             <DashboardPage
               habits={habits}
               logs={logs}
               reasons={reasons}
               onUpsertLog={upsertDailyLog}
+              onDeleteLog={deleteDailyLog}
               onCreateReason={createReason}
               onNavigate={setActiveTab}
             />
@@ -93,6 +123,7 @@ function WorkspaceApp({ theme, setTheme, toggleTheme, accent, setAccent }) {
           {activeTab === 'habits' && (
             <HabitsPage
               habits={habits}
+              logs={logs}
               categories={categories}
               onCreate={createHabit}
               onUpdate={updateHabit}
@@ -107,6 +138,7 @@ function WorkspaceApp({ theme, setTheme, toggleTheme, accent, setAccent }) {
               logs={logs}
               reasons={reasons}
               onUpsertLog={upsertDailyLog}
+              onDeleteLog={deleteDailyLog}
               onCreateReason={createReason}
               onNavigateHabits={() => setActiveTab('habits')}
             />
@@ -117,6 +149,8 @@ function WorkspaceApp({ theme, setTheme, toggleTheme, accent, setAccent }) {
               habits={habits}
               logs={logs}
               reasons={reasons}
+              allLogsLoaded={allLogsLoaded}
+              onLoadFullHistory={loadFullHistory}
               onOpenJournalDate={handleOpenJournalDate}
             />
           )}
@@ -137,6 +171,11 @@ function WorkspaceApp({ theme, setTheme, toggleTheme, accent, setAccent }) {
               setAccent={setAccent}
               categories={categories}
               reasons={reasons}
+              habits={habits}
+              logs={logs}
+              reflections={reflections}
+              pwaInstall={pwaInstall}
+              reminderCtrl={reminderCtrl}
               onCreateCategory={createCategory}
               onDeleteCategory={deleteCategory}
               onCreateReason={createReason}
@@ -144,7 +183,7 @@ function WorkspaceApp({ theme, setTheme, toggleTheme, accent, setAccent }) {
               onDeleteReason={deleteReason}
             />
           )}
-        </>
+        </Suspense>
       )}
     </Layout>
   );
@@ -169,4 +208,3 @@ export default function App() {
     </ToastProvider>
   );
 }
-

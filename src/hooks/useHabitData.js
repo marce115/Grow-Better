@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { DEFAULT_CATEGORIES, DEFAULT_FAILURE_REASONS } from '../lib/constants';
+import { addDays, formatLocalDate, getTodayString } from '../lib/dateUtils';
 import { useAuth } from '../context/AuthContext';
 
 export function useHabitData() {
@@ -13,6 +14,7 @@ export function useHabitData() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [allLogsLoaded, setAllLogsLoaded] = useState(false);
 
   const ensureOnline = () => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -20,7 +22,7 @@ export function useHabitData() {
     }
   };
 
-  const fetchAll = useCallback(async () => {
+  const fetchAll = useCallback(async (loadFullHistory = false) => {
     if (!user?.id) {
       setHabits([]);
       setReasons([]);
@@ -35,10 +37,22 @@ export function useHabitData() {
     setError(null);
 
     try {
+      const oneYearAgo = formatLocalDate(addDays(getTodayString(), -365));
+
+      let logsQuery = supabase
+        .from('daily_logs')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('log_date', { ascending: false });
+
+      if (!loadFullHistory) {
+        logsQuery = logsQuery.gte('log_date', oneYearAgo);
+      }
+
       const [habitsRes, reasonsRes, logsRes, reflectionsRes, catsRes] = await Promise.all([
         supabase.from('habits').select('*').eq('user_id', user.id).order('created_at', { ascending: true }),
         supabase.from('failure_reasons').select('*').eq('user_id', user.id).order('created_at', { ascending: true }),
-        supabase.from('daily_logs').select('*').eq('user_id', user.id).order('log_date', { ascending: false }),
+        logsQuery,
         supabase.from('daily_reflections').select('*').eq('user_id', user.id).order('log_date', { ascending: false }),
         supabase.from('habit_categories').select('*').eq('user_id', user.id).order('created_at', { ascending: true }),
       ]);
@@ -85,6 +99,7 @@ export function useHabitData() {
       setLogs(logsRes.data ?? []);
       setReflections(reflectionsRes.data ?? []);
       setCategories(loadedCats);
+      setAllLogsLoaded(loadFullHistory);
     } catch (err) {
       setError(err.message || 'Gagal memuat data dari Supabase.');
     } finally {
@@ -93,11 +108,11 @@ export function useHabitData() {
   }, [user?.id]);
 
   useEffect(() => {
-    fetchAll();
+    fetchAll(false);
   }, [fetchAll]);
 
   // Habit CRUD
-  const createHabit = async ({ name, category, icon }) => {
+  const createHabit = async ({ name, category, icon, target_days = [0, 1, 2, 3, 4, 5, 6] }) => {
     ensureOnline();
     setSaving(true);
     try {
@@ -108,6 +123,7 @@ export function useHabitData() {
           name: name.trim(),
           category,
           icon,
+          target_days,
           is_active: true,
         })
         .select()
@@ -185,6 +201,23 @@ export function useHabitData() {
         return [data, ...prev];
       });
       return data;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteDailyLog = async ({ habitId, logDate }) => {
+    ensureOnline();
+    setSaving(true);
+    try {
+      const { error: err } = await supabase
+        .from('daily_logs')
+        .delete()
+        .eq('habit_id', habitId)
+        .eq('log_date', logDate)
+        .eq('user_id', user.id);
+      if (err) throw err;
+      setLogs((prev) => prev.filter((l) => !(l.habit_id === habitId && l.log_date === logDate)));
     } finally {
       setSaving(false);
     }
@@ -320,11 +353,14 @@ export function useHabitData() {
     loading,
     saving,
     error,
-    refresh: fetchAll,
+    allLogsLoaded,
+    refresh: () => fetchAll(allLogsLoaded),
+    loadFullHistory: () => fetchAll(true),
     createHabit,
     updateHabit,
     deleteHabit,
     upsertDailyLog,
+    deleteDailyLog,
     createReason,
     updateReason,
     deleteReason,
@@ -333,4 +369,3 @@ export function useHabitData() {
     deleteCategory,
   };
 }
-

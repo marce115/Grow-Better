@@ -1,14 +1,16 @@
-import { Check, X, MinusCircle, Loader2 } from 'lucide-react';
+import { Check, X, MinusCircle, Loader2, Flame } from 'lucide-react';
 import { HabitIcon } from './HabitIcon';
 
 export function HabitChecklistItem({
   habit,
   log,
   reason,
+  streak,
   isSaving,
   onCompleted,
   onFailedClick,
   onSkipped,
+  onClear,
 }) {
   const status = log?.status;
 
@@ -37,6 +39,15 @@ export function HabitChecklistItem({
             <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400">
               {habit.category}
             </span>
+            {streak?.current > 0 && (
+              <span
+                className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400"
+                title={`Streak saat ini: ${streak.current} hari (Terpanjang: ${streak.longest} hari)`}
+              >
+                <Flame className="h-3 w-3" />
+                {streak.current}d
+              </span>
+            )}
           </div>
 
           {status === 'failed' && reason && (
@@ -67,10 +78,11 @@ export function HabitChecklistItem({
         <button
           type="button"
           disabled={isSaving}
-          onClick={onCompleted}
+          onClick={status === 'completed' && onClear ? onClear : onCompleted}
+          title={status === 'completed' && onClear ? 'Klik lagi untuk reset status' : 'Tandai selesai'}
           className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all disabled:opacity-60 ${
             status === 'completed'
-              ? 'bg-emerald-600 text-white shadow-xs'
+              ? 'bg-emerald-600 text-white shadow-xs hover:bg-emerald-700'
               : 'border border-slate-200 bg-slate-50 text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:border-emerald-500/40 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-400'
           }`}
         >
@@ -82,9 +94,10 @@ export function HabitChecklistItem({
           type="button"
           disabled={isSaving}
           onClick={onFailedClick}
+          title="Tandai gagal & pilih alasan"
           className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all disabled:opacity-60 ${
             status === 'failed'
-              ? 'bg-rose-600 text-white shadow-xs'
+              ? 'bg-rose-600 text-white shadow-xs hover:bg-rose-700'
               : 'border border-slate-200 bg-slate-50 text-slate-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/15 dark:hover:text-rose-400'
           }`}
         >
@@ -95,18 +108,30 @@ export function HabitChecklistItem({
         <button
           type="button"
           disabled={isSaving}
-          onClick={onSkipped}
+          onClick={status === 'skipped' && onClear ? onClear : onSkipped}
+          title={status === 'skipped' && onClear ? 'Klik lagi untuk reset status' : 'Tandai izin'}
           className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all disabled:opacity-60 ${
             status === 'skipped'
-              ? 'bg-amber-500 text-white shadow-xs'
+              ? 'bg-amber-500 text-white shadow-xs hover:bg-amber-600'
               : 'border border-slate-200 bg-slate-50 text-slate-600 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:border-amber-500/40 dark:hover:bg-amber-500/15 dark:hover:text-amber-400'
           }`}
         >
           <MinusCircle className="h-3.5 w-3.5" />
           <span>Skipped</span>
         </button>
+
+        {status === 'failed' && onClear && (
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={onClear}
+            title="Reset status hari ini"
+            className="rounded-lg px-2 py-1.5 text-[11px] font-medium text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          >
+            Reset
+          </button>
+        )}
       </div>
     </div>
   );
 }
-

@@ -10,3 +10,4 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   public.daily_reflections,
   public.habit_categories
 TO authenticated;
+

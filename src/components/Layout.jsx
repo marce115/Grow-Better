@@ -12,6 +12,7 @@ import {
   Loader2,
   LogOut,
   CheckSquare,
+  Download,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -32,6 +33,8 @@ export function Layout({
   accent,
   isOnline,
   saving,
+  canInstall,
+  onInstallApp,
   children,
 }) {
   const { user, signOut } = useAuth();
@@ -83,6 +86,16 @@ export function Layout({
         </nav>
 
         <div className="border-t border-slate-100 p-3 space-y-2 dark:border-slate-800/80">
+          {canInstall && (
+            <button
+              type="button"
+              onClick={onInstallApp}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Install App</span>
+            </button>
+          )}
           <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs dark:bg-slate-800/50">
             <div className="flex items-center gap-2">
               {isOnline ? (
@@ -136,6 +149,16 @@ export function Layout({
         </div>
 
         <div className="flex items-center gap-2">
+          {canInstall && (
+            <button
+              type="button"
+              onClick={onInstallApp}
+              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+            >
+              <Download className="h-3 w-3" />
+              Install
+            </button>
+          )}
           {saving && <Loader2 className="h-4 w-4 animate-spin text-slate-400" />}
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${

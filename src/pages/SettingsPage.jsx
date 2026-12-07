@@ -1,8 +1,23 @@
 import { useState } from 'react';
-import { Sun, Moon, LogOut, Plus, Trash2, Pencil, Check, X, User } from 'lucide-react';
+import {
+  Sun,
+  Moon,
+  LogOut,
+  Plus,
+  Trash2,
+  Pencil,
+  Check,
+  X,
+  User,
+  Download,
+  Bell,
+  Smartphone,
+  CalendarPlus,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { REASON_COLORS } from '../lib/constants';
+import { exportDataAsJson, exportLogsAsCsv } from '../lib/exportUtils';
 
 export function SettingsPage({
   theme,
@@ -11,6 +26,11 @@ export function SettingsPage({
   setAccent,
   categories,
   reasons,
+  habits,
+  logs,
+  reflections,
+  pwaInstall,
+  reminderCtrl,
   onCreateCategory,
   onDeleteCategory,
   onCreateReason,
@@ -68,12 +88,27 @@ export function SettingsPage({
     }
   };
 
+  const handleToggleReminder = async () => {
+    const next = !reminderCtrl.reminder.enabled;
+    const ok = await reminderCtrl.requestPermissionAndEnable(next);
+    if (next && !ok) {
+      addToast(
+        'Izin notifikasi browser ditolak atau tidak didukung. Anda bisa gunakan pengingat kalender (.ics).',
+        'error'
+      );
+    } else if (next && ok) {
+      addToast(`Pengingat harian aktif pukul ${reminderCtrl.reminder.time}.`);
+    } else {
+      addToast('Pengingat harian dimatikan.', 'info');
+    }
+  };
+
   return (
     <div className="space-y-6 max-w-3xl">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Pengaturan akun, tema tampilan, kategori habit, dan daftar alasan kegagalan.
+          Pengaturan akun, tema, pengingat harian, ekspor data, kategori habit, dan alasan kegagalan.
         </p>
       </div>
 
@@ -98,6 +133,125 @@ export function SettingsPage({
           >
             <LogOut className="h-3.5 w-3.5" />
             Logout
+          </button>
+        </div>
+      </section>
+
+      {/* PWA Install */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <Smartphone className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold">Install Aplikasi (PWA)</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {pwaInstall.isInstalled
+                  ? 'Aplikasi sudah terpasang dalam mode standalone.'
+                  : pwaInstall.canInstall
+                  ? 'Pasang ke layar utama HP atau desktop untuk akses cepat.'
+                  : 'Gunakan menu browser ("Add to Home Screen" / "Install App") untuk memasang.'}
+              </p>
+            </div>
+          </div>
+
+          {pwaInstall.canInstall && (
+            <button
+              type="button"
+              onClick={pwaInstall.promptInstall}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Install Sekarang
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Daily Reminder */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-2">
+          <Bell className="h-4 w-4 text-amber-500" />
+          <h2 className="text-sm font-semibold">Pengingat Harian (Reminder)</h2>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-medium">Notifikasi Browser</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Mengingatkan ceklis habit &amp; jurnal saat aplikasi terbuka melewati jam target.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="time"
+              value={reminderCtrl.reminder.time}
+              onChange={(e) => reminderCtrl.setReminderTime(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium dark:border-slate-700 dark:bg-slate-950"
+            />
+            <button
+              type="button"
+              onClick={handleToggleReminder}
+              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                reminderCtrl.reminder.enabled
+                  ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                  : 'border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+              }`}
+            >
+              {reminderCtrl.reminder.enabled ? 'Aktif' : 'Aktifkan'}
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Ingin pengingat muncul meski browser tertutup di HP? Unduh jadwal berulang ke kalender HP Anda.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              reminderCtrl.downloadCalendarReminder();
+              addToast('File pengingat kalender (.ics) diunduh.');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
+          >
+            <CalendarPlus className="h-3.5 w-3.5" />
+            Unduh Pengingat (.ics)
+          </button>
+        </div>
+      </section>
+
+      {/* Export Data */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 dark:border-slate-800 dark:bg-slate-900">
+        <div>
+          <h2 className="text-sm font-semibold">Ekspor &amp; Backup Data</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Unduh seluruh catatan habit, log harian, dan refleksi pribadi Anda kapan saja.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              exportLogsAsCsv({ habits, reasons, logs });
+              addToast('Riwayat log diekspor ke CSV.');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export Logs (CSV)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              exportDataAsJson({ habits, reasons, logs, reflections, categories });
+              addToast('Backup lengkap diekspor ke JSON.');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export Full Backup (JSON)
           </button>
         </div>
       </section>
@@ -284,7 +438,7 @@ export function SettingsPage({
                     type="text"
                     value={editLabel}
                     onChange={(e) => setEditLabel(e.target.value)}
-                    className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                    className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   />
                   <div className="flex items-center gap-1">
                     {REASON_COLORS.slice(0, 6).map((c) => (
@@ -352,4 +506,3 @@ export function SettingsPage({
     </div>
   );
 }
-

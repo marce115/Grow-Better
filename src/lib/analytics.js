@@ -9,6 +9,17 @@ import {
 } from './dateUtils.js';
 
 /**
+ * Check if a habit is scheduled on a given YYYY-MM-DD date (defaults to all 7 days).
+ */
+export function isHabitScheduledForDate(habit, dateStr = getTodayString()) {
+  const days = Array.isArray(habit?.target_days) && habit.target_days.length > 0
+    ? habit.target_days
+    : [0, 1, 2, 3, 4, 5, 6];
+  const dayOfWeek = parseLocalDate(dateStr).getDay();
+  return days.includes(dayOfWeek);
+}
+
+/**
  * Success Rate = Completed / (Completed + Failed) * 100
  * Skipped is excluded from denominator. Returns null if no completed/failed logs.
  */
@@ -39,7 +50,6 @@ export function groupLogsByDate(logs) {
 /**
  * Current Streak: consecutive days (ending today or yesterday if today has no logs yet)
  * where at least one habit was completed and zero habits failed.
- * Days with only skipped logs don't break the streak, nor do they extend it unless completed >= 1.
  */
 export function calculateCurrentStreak(logs) {
   if (!logs || logs.length === 0) return 0;
@@ -48,7 +58,6 @@ export function calculateCurrentStreak(logs) {
 
   let cursor = parseLocalDate(today);
   const todayEntry = byDate.get(today);
-  // If today has no completed/failed activity yet, allow streak to start from yesterday
   if (!todayEntry || (todayEntry.completed === 0 && todayEntry.failed === 0)) {
     cursor = addDays(cursor, -1);
   }
@@ -63,13 +72,105 @@ export function calculateCurrentStreak(logs) {
       streak += 1;
       cursor = addDays(cursor, -1);
     } else if (entry.skipped > 0) {
-      // Skipped-only day neither breaks nor increments streak
       cursor = addDays(cursor, -1);
     } else {
       break;
     }
   }
   return streak;
+}
+
+/**
+ * Longest Streak across all available logs
+ */
+export function calculateLongestStreak(logs) {
+  if (!logs || logs.length === 0) return 0;
+  const byDate = groupLogsByDate(logs);
+  const dates = Array.from(byDate.keys()).sort();
+  if (dates.length === 0) return 0;
+
+  let longest = 0;
+  let current = 0;
+  let cursor = parseLocalDate(dates[0]);
+  const end = parseLocalDate(dates[dates.length - 1]);
+
+  while (cursor <= end) {
+    const key = formatLocalDate(cursor);
+    const entry = byDate.get(key);
+    if (!entry || entry.failed > 0) {
+      current = 0;
+    } else if (entry.completed > 0) {
+      current += 1;
+      if (current > longest) longest = current;
+    }
+    // skipped-only day keeps current streak without incrementing
+    cursor = addDays(cursor, 1);
+  }
+  return longest;
+}
+
+/**
+ * Per-habit streak (respecting target_days schedule so unscheduled rest days don't break streak)
+ */
+export function calculateHabitStreak(habit, logs) {
+  const habitLogs = logs.filter((l) => l.habit_id === habit.id);
+  if (habitLogs.length === 0) return { current: 0, longest: 0 };
+
+  const logByDate = new Map(habitLogs.map((l) => [l.log_date, l]));
+  const today = getTodayString();
+
+  // Current streak walking backwards
+  let cursor = parseLocalDate(today);
+  const todayLog = logByDate.get(today);
+  if (!todayLog) {
+    cursor = addDays(cursor, -1);
+  }
+
+  let current = 0;
+  for (let i = 0; i < 3650; i++) {
+    const key = formatLocalDate(cursor);
+    const log = logByDate.get(key);
+    const scheduled = isHabitScheduledForDate(habit, key);
+
+    if (log) {
+      if (log.status === 'completed') {
+        current += 1;
+      } else if (log.status === 'failed') {
+        break;
+      }
+      // skipped does not break nor increment
+    } else if (scheduled) {
+      break;
+    }
+    cursor = addDays(cursor, -1);
+  }
+
+  // Longest streak walking forward
+  const sortedDates = Array.from(logByDate.keys()).sort();
+  let longest = 0;
+  let run = 0;
+  let fwd = parseLocalDate(sortedDates[0]);
+  const end = parseLocalDate(sortedDates[sortedDates.length - 1]);
+
+  while (fwd <= end) {
+    const key = formatLocalDate(fwd);
+    const log = logByDate.get(key);
+    const scheduled = isHabitScheduledForDate(habit, key);
+
+    if (log) {
+      if (log.status === 'completed') {
+        run += 1;
+        if (run > longest) longest = run;
+      } else if (log.status === 'failed') {
+        run = 0;
+      }
+    } else if (scheduled) {
+      run = 0;
+    }
+    fwd = addDays(fwd, 1);
+  }
+
+  return { current, longest };
 }
 
 /**
@@ -91,6 +192,63 @@ export function buildWeeklyPerformance(logs, endDateStr = getTodayString()) {
       hasData: entry.completed + entry.failed > 0,
     };
   });
+}
+
+/**
+ * Weekly Review: compare last 7 days vs previous 7 days
+ */
+export function buildWeeklyReview(logs, reasons, endDateStr = getTodayString()) {
+  const last14 = getLastNDaysStrings(14, endDateStr);
+  const prev7Set = new Set(last14.slice(0, 7));
+  const cur7Set = new Set(last14.slice(7, 14));
+  const reasonMap = new Map(reasons.map((r) => [r.id, r]));
+
+  const sumPeriod = (dateSet) => {
+    let completed = 0;
+    let failed = 0;
+    let skipped = 0;
+    const reasonCounts = new Map();
+    for (const log of logs) {
+      if (!dateSet.has(log.log_date)) continue;
+      if (log.status === 'completed') completed += 1;
+      else if (log.status === 'failed') {
+        failed += 1;
+        if (log.reason_id) {
+          reasonCounts.set(log.reason_id, (reasonCounts.get(log.reason_id) || 0) + 1);
+        }
+      } else if (log.status === 'skipped') skipped += 1;
+    }
+    return {
+      completed,
+      failed,
+      skipped,
+      rate: calculateSuccessRate(completed, failed),
+      reasonCounts,
+    };
+  };
+
+  const current = sumPeriod(cur7Set);
+  const previous = sumPeriod(prev7Set);
+
+  const rateDiff =
+    current.rate !== null && previous.rate !== null ? current.rate - previous.rate : null;
+
+  let topReasonThisWeek = null;
+  let maxCount = 0;
+  for (const [id, count] of current.reasonCounts.entries()) {
+    if (count > maxCount) {
+      maxCount = count;
+      const r = reasonMap.get(id);
+      if (r) topReasonThisWeek = { label: r.label, color: r.color, count };
+    }
+  }
+
+  return {
+    current,
+    previous,
+    rateDiff,
+    topReasonThisWeek,
+  };
 }
 
 /**
@@ -164,6 +322,7 @@ export function buildHabitPerformance(habits, logs) {
     stats.set(h.id, {
       id: h.id,
       name: h.name,
+      shortName: h.name.length > 18 ? `${h.name.slice(0, 16)}…` : h.name,
       category: h.category,
       is_active: h.is_active,
       completed: 0,
@@ -237,7 +396,6 @@ export function generateImprovementInsight({ habits, logs, reasons }) {
   const habitMap = new Map(habits.map((h) => [h.id, h]));
   const reasonMap = new Map(reasons.map((r) => [r.id, r]));
 
-  // Find habit + reason pair with highest failure count
   const pairCounts = new Map();
   for (const log of failedLogs) {
     const key = `${log.habit_id}::${log.reason_id || 'none'}`;
@@ -267,4 +425,3 @@ export function generateImprovementInsight({ habits, logs, reasons }) {
   }
   return `Habit "${habitName}" memiliki frekuensi kegagalan tertinggi (${topPairCount} kali).${dayPart}`;
 }
-
